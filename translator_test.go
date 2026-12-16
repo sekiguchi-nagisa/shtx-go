@@ -704,10 +704,7 @@ var sourceTestCases = map[string]struct {
 	after  string
 }{
 	"empty": {``, `function(argv: [String]): Int => {
-  let old_argv = $__shtx_set_argv($argv)
-  defer { $__shtx_set_argv($old_argv); }
-  try {
-  } catch e: _Return { return $e.status(); }
+  true
   return $?
 }
 `},

@@ -226,11 +226,15 @@ func (t *Translator) Translate(buf []byte, out io.Writer) (err error) {
 		case TranslateSource:
 			t.emitLine("function(argv: [String]): Int => {")
 			t.indentLevel++
-			t.emitLineWithIndent("let old_argv = $__shtx_set_argv($argv)")
-			t.emitLineWithIndent("defer { $__shtx_set_argv($old_argv); }")
-			t.emitLineWithIndent("try {")
-			t.visitStmts(f.Stmts)
-			t.emitLineWithIndent("} catch e: _Return { return $e.status(); }")
+			if f.Stmts != nil && len(f.Stmts) > 0 {
+				t.emitLineWithIndent("let old_argv = $__shtx_set_argv($argv)")
+				t.emitLineWithIndent("defer { $__shtx_set_argv($old_argv); }")
+				t.emitLineWithIndent("try {")
+				t.visitStmts(f.Stmts)
+				t.emitLineWithIndent("} catch e: _Return { return $e.status(); }")
+			} else {
+				t.emitLineWithIndent("true")
+			}
 			t.emitLineWithIndent("return $?")
 			t.indentLevel--
 			t.emitLine("}")

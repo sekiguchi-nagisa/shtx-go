@@ -22,6 +22,9 @@ assert_fake_eval 'source ./scripts/return2.sh' 'hello11
 hello22'
 assert $? == 123
 
+assert_fake_eval 'source ./scripts/empty.sh' ''
+assert $? == 0  # reset exit status
+
 true
 
 # CHECK_RE: ^$
