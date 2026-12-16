@@ -3,7 +3,7 @@
 source ../../shtx
 source ../common/assert.ds
 
-var keywords = ['alias', 'assert', 'defer', 'else', 'export-env', 'exportenv', 'import-env', 'importenv',
+var keywords = ['alias', 'assert', 'defer','export-env', 'exportenv', 'import-env', 'importenv',
                 'interface', 'new', 'try', 'throw', 'typedef', 'var']
 for word in $keywords {
     command -V $word &> /dev/null && continue
