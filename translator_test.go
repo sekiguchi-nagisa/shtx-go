@@ -146,6 +146,14 @@ false;
   echo hey\\
 }
 `},
+	"keyword1": {`type AAA`, `{
+  \type AAA
+}
+`},
+	"keyword2": {`const AAA`, `{
+  \const AAA
+}
+`},
 	"builtin-export1": {`\expor\t AAA=@@@; export BBB CCC=56`, `{
   __shtx_export AAA=@@@
   __shtx_export BBB CCC="56"

@@ -711,8 +711,9 @@ func remapCmdName(name string) string {
 		return v
 	}
 	keywords := []string{
-		"alias", "assert", "defer", "else", "export-env", "exportenv", "import-env", "importenv",
-		"interface", "new", "try", "throw", "typedef", "var"}
+		"alias", "assert", "const", "defer", "else", "export-env", "exportenv",
+		"import-env", "importenv",
+		"interface", "new", "try", "throw", "type", "typedef", "var"}
 	if slices.Contains(keywords, name) {
 		return "\\" + name
 	}
