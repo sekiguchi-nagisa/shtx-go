@@ -94,6 +94,7 @@ type Offset struct {
 
 type Translator struct {
 	in               []byte    // original input buffer
+	src              []byte    // current source (normally equivalent to in, changed in backquoted substitution)
 	out              io.Writer // for output
 	dump             io.Writer // for parsed ast dump
 	tranType         TranslationType
@@ -186,6 +187,7 @@ func (t *Translator) parse(buf []byte) (file *syntax.File, err error) {
 func (t *Translator) Translate(buf []byte, out io.Writer) (err error) {
 	// reset state
 	t.in = buf
+	t.src = buf
 	t.out = out
 	t.indentLevel = 0
 	t.funcLevel = 0
@@ -648,7 +650,7 @@ func (t *Translator) resolveStaticReturnWithinIf(clause *syntax.IfClause, last b
 
 func (t *Translator) visitFuncDecl(clause *syntax.FuncDecl) {
 	t.funcLevel++
-	funcSrc := string(t.in[clause.Pos().Offset():clause.End().Offset()])
+	funcSrc := string(t.src[clause.Pos().Offset():clause.End().Offset()])
 	funcSrc = escapeAsDoubleQuoted(funcSrc)
 	t.emitLine(fmt.Sprintf("let src_%d = %s", clause.Pos().Offset(), funcSrc))
 	t.emitWithIndent("$__shtx_func('")
@@ -815,6 +817,14 @@ func toNumericConstant(expr syntax.ArithmExpr) string {
 	return ""
 }
 
+func isSingleExpr(stmts []*syntax.Stmt) bool {
+	if len(stmts) != 1 {
+		return false
+	}
+	_, ok := stmts[0].Cmd.(*syntax.FuncDecl)
+	return !ok
+}
+
 func (t *Translator) visitWordPart(part syntax.WordPart, option WordPartOption) {
 	switch n := part.(type) {
 	case *syntax.Lit:
@@ -921,13 +931,20 @@ func (t *Translator) visitWordPart(part syntax.WordPart, option WordPartOption) 
 		_ = !option.dQuoted && !option.pattern && !option.regex && !option.singleWord && t.todo(n.Pos(), "support unquoted command substitution")
 		if option.dQuoted && n.Backquotes { // unescape and reparse
 			// remove prefix and suffix back-quote
-			tmpBuf := t.in[n.Pos().Offset()+1 : n.End().Offset()-1]
+			tmpBuf := t.src[n.Pos().Offset()+1 : n.End().Offset()-1]
+			src := []byte(unescapeDoubleQuoted(string(tmpBuf), false))
+			oldSrc := t.src
+			oldOffset := t.offset
+			t.src = src
 			t.offset = Offset{ // adjust line num offset for better error message
 				line: n.Pos().Line() - 1,
 				col:  n.Pos().Col(),
 			}
-			f, e := t.parse([]byte(unescapeDoubleQuoted(string(tmpBuf), false)))
-			defer func() { t.offset = Offset{0, 0} }()
+			defer func() {
+				t.src = oldSrc
+				t.offset = oldOffset
+			}()
+			f, e := t.parse(src)
 			if e != nil {
 				panic(e) // force return
 			}
@@ -937,7 +954,7 @@ func (t *Translator) visitWordPart(part syntax.WordPart, option WordPartOption) 
 		if option.pattern || option.regex || option.singleWord {
 			t.emit("\"")
 		}
-		if len(stmts) == 1 {
+		if isSingleExpr(stmts) {
 			t.emit("$(")
 			t.visitStmt(stmts[0])
 			t.emit(")")

@@ -95,19 +95,49 @@ false;
   ! __gets >> file
 }
 `},
-	"back-quote": {"echo \"`echo hello`\" `  # this is a comment` A", `{
+	"back-quote1": {"echo \"`echo hello`\" `  # this is a comment` A", `{
   echo "$(echo hello)"  A
+}
+`},
+	"back-quote2": {"echo \"`f() { echo hey; }`\"", `{
+  echo "$({
+    let src_0 = "f() { echo hey; }"
+    $__shtx_func('f', $src_0, (){
+      let ctx = $__shtx_enter_func($0, $@)
+      defer { $__shtx_exit_func($ctx); }
+      try {
+        {
+          echo hey
+        }
+      } catch e: _Return { return $e.status(); }
+    })
+  })"
 }
 `},
 	"back-quote-escape1": {"printf '%s\\n'  \"`echo \\\"$BASH\\\" '\\\\@'`\"", `{
   __shtx_printf '%s\n' "$(echo "${$__shtx_get_var(@( 'BASH' ))}" '\@')"
 }
 `},
-	"cmd-sub": {`"$(echo "$(echo AAA; echo BBB)")"`, `{
+	"cmd-sub1": {`"$(echo "$(echo AAA; echo BBB)")"`, `{
   fake_call "$(echo "$({
     echo AAA
     echo BBB
   })")"
+}
+`},
+	"cmd-sub2": {`echo "$(f() { echo hi; })"`, `{
+  echo "$({
+    let src_8 = "f() { echo hi; }"
+    $__shtx_func('f', $src_8, (){
+      let ctx = $__shtx_enter_func($0, $@)
+      defer { $__shtx_exit_func($ctx); }
+      try {
+        {
+          echo hi
+        }
+      } catch e: _Return { return $e.status(); }
+    })
+  })"
 }
 `},
 	"proc-sub1": {`diff <(ls;echo) <(ps)`, `{
