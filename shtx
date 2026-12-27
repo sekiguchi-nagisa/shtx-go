@@ -267,6 +267,7 @@ function getAsStr() : String? for _VarEntry {
         if $this.exported() {
             var old = $?
             var ret = (getenv -- ${this._name}) ? $REPLY : $none
+            $REPLY = ""
             $? = $old
             return $ret
         } elif $this.has($__VAR_ATTR_BASHPID) {
@@ -1150,6 +1151,8 @@ __shtx_read() {
         $_VARS.put($k, $v)
     }
     $_VARS.put('REPLY', $REPLY)
+    $reply.clear()
+    $REPLY = ""
 }
 
 __shtx_printf() {
@@ -1158,6 +1161,7 @@ __shtx_printf() {
     for k,v in $reply {
         $_VARS.put($k, $v)
     }
+    $reply.clear()
 }
 
 function __shtx_parse_status(s : String) : Int {
@@ -1248,6 +1252,7 @@ __shtx_continue() {
 type _Context() {
     ## set runtime options
     let option = { shctl set -d; $REPLY; }
+    $REPLY = ""
     shctl unset errraise &>> /dev/null
     shctl unset fail_tilde &>> /dev/null
     shctl unset fail_glob &>> /dev/null

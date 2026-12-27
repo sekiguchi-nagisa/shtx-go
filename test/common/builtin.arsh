@@ -1,0 +1,28 @@
+# RUN: call $cmd $self
+
+# check side effects
+
+source ../../shtx as shtx
+
+assert $REPLY.empty()
+assert $reply.empty()
+
+$reply.put("AAA", "aaa")
+shtx fake_eval 'printf -v var "%s" hello; echo "<$var>"'
+assert $reply.empty()
+assert $REPLY.empty()
+
+echo world | { shtx fake_eval 'read; echo "<$REPLY>"'; }
+assert $reply.empty()
+assert $REPLY.empty()
+
+ZZZ=12345 shtx fake_eval 'echo "<$ZZZ>"';
+assert $reply.empty()
+assert $REPLY.empty()
+
+
+# CHECK: <hello>
+# CHECK: <world>
+# CHECK: <12345>
+# CHECKERR_RE: ^$
+# STATUS: 0
