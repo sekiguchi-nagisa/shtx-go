@@ -16,52 +16,69 @@ type glob2RegexTranslator struct {
 	option Glob2RegexOption
 }
 
-func (g *glob2RegexTranslator) translateCharSet() string {
-	// check balance of [ ]
-	if g.runes[g.index] != '[' {
-		return "" // normally unreachable
+// globCharClassLen recognizes the [:name:] element of a bracket expression.
+// Only pass names understood by both Bash and PCRE through to the regex.
+func globCharClassLen(runes []rune) int {
+	if len(runes) < 2 || runes[1] != ':' {
+		return 0
 	}
-	closeIndex := g.index + 1
-	for i := g.index + 1; i < g.length; i++ {
-		ch := g.runes[i]
-		if ch == '\\' && i+1 < g.length {
-			i++
-			continue
-		} else if ch == ']' && i > closeIndex {
-			closeIndex = i
-			break
+	i := 2
+	for i < len(runes) && runes[i] >= 'a' && runes[i] <= 'z' {
+		i++
+	}
+	if i+1 < len(runes) && runes[i] == ':' && runes[i+1] == ']' {
+		switch string(runes[2:i]) {
+		case "alnum", "alpha", "ascii", "blank", "cntrl", "digit", "graph",
+			"lower", "print", "punct", "space", "upper", "word", "xdigit":
+			return i + 2
 		}
 	}
-	if closeIndex == g.index+1 { // unclosed char set and empty char set is invalid
-		return "\\["
-	}
+	return 0
+}
 
-	// translate char set
+func (g *glob2RegexTranslator) translateCharSet() string {
 	sb := strings.Builder{}
-	sb.Grow(closeIndex - g.index)
 	sb.WriteRune('[')
-	g.index++ // skip [
-	switch g.runes[g.index] {
-	case '!', '^':
+	start := g.index + 1
+	if start < g.length && (g.runes[start] == '!' || g.runes[start] == '^') {
 		sb.WriteRune('^')
-		g.index++
+		start++
 	}
-	for ; g.index < closeIndex; g.index++ {
-		ch := g.runes[g.index]
-		if ch == '[' || ch == ']' {
+	for i := start; i < g.length; i++ {
+		ch := g.runes[i]
+		switch ch {
+		case ']':
+			if i > start {
+				g.index = i
+				sb.WriteRune(']')
+				return sb.String()
+			}
+			sb.WriteRune('\\') // literal ] at the start of a set
+		case '[':
+			if n := globCharClassLen(g.runes[i:]); n != 0 {
+				sb.WriteString(string(g.runes[i : i+n]))
+				i += n - 1
+				continue
+			}
 			sb.WriteRune('\\')
-		} else if ch == '\\' && g.index+1 < closeIndex {
-			next := g.runes[g.index+1]
-			if next == ']' || next == '[' {
-				g.index++
-				ch = next
-				sb.WriteRune('\\')
+		case ':':
+			if i == start {
+				sb.WriteRune('\\') // PCRE rejects a standalone [:name:]
+			}
+		case '\\':
+			if i+1 < g.length {
+				i++
+				ch = g.runes[i]
+				// A glob escape quotes a literal, even for regex escapes like \d.
+				switch ch {
+				case '[', ']', '\\', '-', '^', '/', ':':
+					sb.WriteRune('\\')
+				}
 			}
 		}
 		sb.WriteRune(ch)
 	}
-	sb.WriteRune(']')
-	return sb.String()
+	return "\\[" // unclosed set: leave the rest of the pattern for translate
 }
 
 func (g *glob2RegexTranslator) consumeStar() {
@@ -173,7 +190,7 @@ func UnescapeNonGlobMeta(value string) string {
 			i++
 			next := runes[i]
 			switch next {
-			case '*', '?', '[', ']', '\\':
+			case '*', '?', '[', ']', '\\', '!', '^', '-':
 				sb.WriteRune('\\') // not skip backslash
 				sb.WriteRune(next)
 			case '\n':

@@ -69,6 +69,7 @@ func escapeAsDoubleQuoted(value string) string {
 
 func quoteCmdArgAsGlobStr(value string) string {
 	sb := strings.Builder{}
+	hasBracket := strings.ContainsRune(value, '[')
 	runes := []rune(value)
 	sb.Grow(len(runes))
 	index := 0
@@ -86,6 +87,11 @@ func quoteCmdArgAsGlobStr(value string) string {
 				switch next {
 				case '?', '*', '[', ']', '\\', '`', '"', '$':
 					sb.WriteRune('\\')
+				case '!', '^', '-':
+					// Preserve set escapes only for patterns sent to the glob translator.
+					if hasBracket {
+						sb.WriteRune('\\')
+					}
 				}
 				ch = next
 			} else {
