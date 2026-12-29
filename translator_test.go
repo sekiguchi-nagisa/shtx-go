@@ -535,6 +535,7 @@ esac
 "$HOME") echo 2 ;;
 ~root) echo 3 ;;
 "/*"\**) echo 4 ;;
+[[:digit:]a\-z]"x") echo 5 ;;
 *) echo default
 esac
 `, `{
@@ -551,6 +552,9 @@ esac
     }
     elif $__shtx_glob_match(@( $case_1 $__shtx_escape_glob_meta("/*")"\**" )) {
       echo 4
+    }
+    elif $__shtx_glob_match(@( $case_1 "[[:digit:]a\-z]"$__shtx_escape_glob_meta("x") )) {
+      echo 5
     }
     elif $case_1 =~ $/^.*$/ {
       echo default
