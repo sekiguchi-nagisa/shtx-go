@@ -21,18 +21,22 @@ func (g *glob2RegexTranslator) translateCharSet() string {
 	if g.runes[g.index] != '[' {
 		return "" // normally unreachable
 	}
-	closeIndex := g.index + 1
-	for i := g.index + 1; i < g.length; i++ {
+	startIndex := g.index + 1
+	if startIndex < g.length && (g.runes[startIndex] == '!' || g.runes[startIndex] == '^') {
+		startIndex++
+	}
+	closeIndex := -1
+	for i := startIndex; i < g.length; i++ {
 		ch := g.runes[i]
 		if ch == '\\' && i+1 < g.length {
 			i++
 			continue
-		} else if ch == ']' && i > closeIndex {
+		} else if ch == ']' && i > startIndex {
 			closeIndex = i
 			break
 		}
 	}
-	if closeIndex == g.index+1 { // unclosed char set and empty char set is invalid
+	if closeIndex == -1 { // unclosed char set and empty char set is invalid
 		return "\\["
 	}
 
@@ -48,17 +52,35 @@ func (g *glob2RegexTranslator) translateCharSet() string {
 	}
 	for ; g.index < closeIndex; g.index++ {
 		ch := g.runes[g.index]
-		if ch == '[' || ch == ']' {
+		switch ch {
+		case '[', ']', '/':
 			sb.WriteRune('\\')
-		} else if ch == '\\' && g.index+1 < closeIndex {
-			next := g.runes[g.index+1]
-			if next == ']' || next == '[' {
+			sb.WriteRune(ch)
+		case '\n':
+			sb.WriteString("\\n")
+		case '\r':
+			sb.WriteString("\\r")
+		case '\\':
+			if g.index+1 < closeIndex {
 				g.index++
-				ch = next
-				sb.WriteRune('\\')
+				next := g.runes[g.index]
+				switch next {
+				case '[', ']', '\\', '-', '^', '/':
+					sb.WriteRune('\\')
+					sb.WriteRune(next)
+				case '\n':
+					sb.WriteString("\\n")
+				case '\r':
+					sb.WriteString("\\r")
+				default:
+					sb.WriteRune(next)
+				}
+			} else {
+				sb.WriteString("\\\\")
 			}
+		default:
+			sb.WriteRune(ch)
 		}
-		sb.WriteRune(ch)
 	}
 	sb.WriteRune(']')
 	return sb.String()
@@ -104,6 +126,12 @@ func (g *glob2RegexTranslator) translate(glob string) string {
 				case '?', '*', '[', ']', '\\', '/', '$', '^', '.', '+', '(', ')', '{', '}', '|':
 					sb.WriteRune('\\')
 					ch = next
+				case '\n':
+					sb.WriteString("\\n")
+					continue
+				case '\r':
+					sb.WriteString("\\r")
+					continue
 				default:
 					ch = next
 				}
@@ -113,6 +141,8 @@ func (g *glob2RegexTranslator) translate(glob string) string {
 			sb.WriteRune(ch)
 		case '\n':
 			sb.WriteString("\\n")
+		case '\r':
+			sb.WriteString("\\r")
 		case '?':
 			sb.WriteRune('.')
 		case '*':
@@ -173,7 +203,7 @@ func UnescapeNonGlobMeta(value string) string {
 			i++
 			next := runes[i]
 			switch next {
-			case '*', '?', '[', ']', '\\':
+			case '*', '?', '[', ']', '\\', '-', '^', '!':
 				sb.WriteRune('\\') // not skip backslash
 				sb.WriteRune(next)
 			case '\n':
